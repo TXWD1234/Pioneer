@@ -1,9 +1,5 @@
-#include "Project.hpp"
-
-using namespace tx::primitives;
-
+#include "Application.hpp"
+//#include "tx/graphics.h"
 int main() {
-	u32 a = 0;
-	std::cout << a;
-	return 0;
+	return application();
 }

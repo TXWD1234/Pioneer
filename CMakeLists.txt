@@ -25,6 +25,8 @@ set(CMakeUtils "${TXLib_SOURCE_DIR}/cmake")
 add_executable(TXProject 
 	"${src}/main.cpp"
 	"${src}/Project.hpp"
+	"${src}/infrastructure.hpp"
+	"${src}/render_engine.hpp"
 )
 target_include_directories(TXProject PRIVATE 
 	"${CMAKE_SOURCE_DIR}"
