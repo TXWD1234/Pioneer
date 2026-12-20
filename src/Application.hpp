@@ -103,7 +103,7 @@ private:
 	};
 
 	f32 degree = 0;
-	f32 degreeIncrement = tx::PI / 36;
+	f32 degreeIncrement = tx::PI / 72;
 	void update() {
 		constexpr f32 radius = 0.2f;
 		f32 rsin = std::sin(degree);

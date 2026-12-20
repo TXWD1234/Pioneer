@@ -2,13 +2,7 @@
 //#extension GL_ARB_gpu_shader_int64 : require
 
 layout(std140, binding = 0) uniform Cam {
-    vec3 camPos;
-    vec3 forward;
-    vec3 left;
-    vec3 up;
-	float zclipA;
-	float zclipB;
-	float fovCoef;
+	mat4 transformation;
 };
 
 struct Vertex {
@@ -30,19 +24,16 @@ vec3 toVec3(float[3] arr) {
 void main() {
 	Vertex v = vertices[gl_InstanceID * 3 + gl_VertexID];
 
+	vec3 forward = vec3(
+	    transformation[0][3],
+	    transformation[1][3],
+	    transformation[2][3]
+	);
+
+	vec4 position = transformation * vec4(toVec3(v.pos), 1.0);
+
 	//color = unpackUnorm4x8(v.color);
-	
-	vec3 vpos = toVec3(v.pos); // vertex position
-    
-	vec3 rpos = vpos - camPos; // relative position
 
-	float xclip = -dot(rpos, left) * fovCoef;
-	float yclip = dot(rpos, up) * fovCoef;
-	float zc = dot(rpos, forward); // z camera (depth)
-	
-	float zclip = zclipA * zc + zclipB;
-
-	
 	vec3 normal = toVec3(v.normal);
 	float direction = dot(normal, forward);
 
@@ -52,7 +43,7 @@ void main() {
 		color = vec4(0.0, 0.9, 1.0, 1.0);
 	}
 
-	color *= 2.0 / (1.0 + zc * 4.0);
-
-	gl_Position = vec4(xclip, yclip, zclip, zc);
+	color.xyz *= 2.0 / (1.0 + position.w * 4.0);
+	//color.xyz *= mix(0.25, 1.0, abs(direction));
+	gl_Position = position;
 }

@@ -8,7 +8,6 @@
 #include <stdexcept>
 #include <cmath>
 
-
 namespace pe {
 using namespace tx::primitives;
 
@@ -50,11 +49,11 @@ public:
 
 		// ---------------- Camera State Init ----------------
 
-		m_camUniform.fovCoef = clipFindFovCoef_impl(param.camera.fov);
-		m_camUniform.zclipA = clipFindA_impl(param.camera.near, param.camera.far);
-		m_camUniform.zclipB = clipFindB_impl(param.camera.near, param.camera.far);
+		m_state.camera.fovCoef = clipFindFovCoef_impl(param.camera.fov);
+		m_state.camera.zclipA = clipFindA_impl(param.camera.near, param.camera.far);
+		m_state.camera.zclipB = clipFindB_impl(param.camera.near, param.camera.far);
 
-		m_camUniform.sync(re::FMSubmiter{ fm }, re::FMSubmiter{ fm });
+		updateUniform_impl();
 	}
 
 	void draw(std::span<Vertex> vertices) {
@@ -66,7 +65,7 @@ public:
 	// ================ Camera System ================
 
 	void cameraSetPos(vec3 pos) {
-		m_camUniform.pos = pos;
+		m_state.camera.pos = pos;
 		m_state.camDiff = true;
 	}
 
@@ -78,12 +77,12 @@ public:
 	}
 
 	void cameraSetFov(f32 fov) {
-		m_camUniform.fovCoef = clipFindFovCoef_impl(fov);
+		m_state.camera.fovCoef = clipFindFovCoef_impl(fov);
 		m_state.camDiff = true;
 	}
 
 private:
-	// ================ Member Variables ================
+	// ================ Render Context ================
 
 	re::ShaderProgram m_shader;
 
@@ -91,19 +90,24 @@ private:
 	re::FM fm;
 
 	struct alignas(16) CameraUniform {
-		alignas(16) vec3 pos = vec3{ 0.0f, 0.5f, 0.5f };
-		alignas(16) vec3 forward = vec3{ 1.0f, 0.0f, 0.0f }; // x axis
-		alignas(16) vec3 left = vec3{ 0.0f, 1.0f, 0.0f }; // y axis
-		alignas(16) vec3 up = vec3{ 0.0f, 0.0f, 1.0f }; // z axis
-		f32 zclipA, zclipB;
-		f32 fovCoef; // 1 / ztan(fov/2)
+		mat4 transformation;
 	};
 	re::UniformObject<CameraUniform> m_camUniform;
 
 	re::SSBO<Vertex> m_vertBuffer;
 
+	// ================ State ================
+
 	struct State_impl {
 		bool camDiff = false;
+		struct CamState {
+			vec3 pos = vec3{ 0.0f, 0.5f, 0.5f };
+			vec3 forward = vec3{ 1.0f, 0.0f, 0.0f }; // x axis
+			vec3 left = vec3{ 0.0f, 1.0f, 0.0f }; // y axis
+			vec3 up = vec3{ 0.0f, 0.0f, 1.0f }; // z axis
+			f32 zclipA, zclipB;
+			f32 fovCoef; // 1 / tan(fov/2)
+		} camera;
 	} m_state;
 
 private:
@@ -112,10 +116,40 @@ private:
 	void draw_impl() {
 		if (m_state.camDiff) {
 			m_state.camDiff = false;
-			m_camUniform.sync(re::FMSubmiter{ fm }, re::FMSubmiter{ fm });
+			updateUniform_impl();
 		}
 		dcm.draw();
 		fm.update();
+	}
+
+private:
+	// ================ Matrixify ================
+
+	void updateUniform_impl() {
+		m_camUniform.transformation =
+		    findPerspectiveMatrix_impl() * findViewMatrix_impl();
+		m_camUniform.sync(re::FMSubmiter{ fm }, re::FMSubmiter{ fm });
+	}
+
+	mat4 findViewMatrix_impl() {
+		auto& s = m_state.camera;
+		// clang-format off
+		return mat4::fromRows(
+			vec4{-s.left   .x, -s.left   .y, -s.left   .z,  tx::dot(s.left   , s.pos)},
+		    vec4{ s.up     .x,  s.up     .y,  s.up     .z, -tx::dot(s.up     , s.pos)},
+		    vec4{ s.forward.x,  s.forward.y,  s.forward.z, -tx::dot(s.forward, s.pos)},
+		    vec4{           0,            0,            0,                          1});
+		// clang-format on
+	}
+	mat4 findPerspectiveMatrix_impl() {
+		auto& s = m_state.camera;
+		// clang-format off
+		return mat4::fromRows(
+			vec4{ s.fovCoef, 0        , 0       , 0        },
+		    vec4{ 0        , s.fovCoef, 0       , 0        },
+		    vec4{ 0        , 0        , s.zclipA, s.zclipB },
+		    vec4{ 0        , 0        , 1       , 0        });
+		// clang-format on
 	}
 
 private:
@@ -123,6 +157,9 @@ private:
 	/**
 	 * All angles are radian. All rotation are counter-clockwise according to
 	 * trigonometry.
+	 * 
+	 * angle.x is horizontal rotation, range: [0, 2pi]
+	 * angle.y is vertical   rotation, range: [-pi/2, pi/2]
 	 * 
 	 * *ALL HAIL MR. ING!!!*
 	 */
@@ -133,9 +170,9 @@ private:
 		f32 sinv = std::sin(angle.y);
 		f32 cosv = std::cos(angle.y);
 
-		m_camUniform.left = vec3{ -sinh, cosh, 0.0f };
-		m_camUniform.forward = vec3{ cosh * cosv, sinh * cosv, sinv };
-		m_camUniform.up = vec3{ cosh * -sinv, sinh * -sinv, cosv };
+		m_state.camera.left = vec3{ -sinh, cosh, 0.0f };
+		m_state.camera.forward = vec3{ cosh * cosv, sinh * cosv, sinv };
+		m_state.camera.up = vec3{ cosh * -sinv, sinh * -sinv, cosv };
 	}
 
 private:
