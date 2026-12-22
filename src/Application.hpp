@@ -5,6 +5,7 @@
 #include "tx/game.h"
 #include "tx/impl/framework/framework.hpp"
 #include "tx/impl/framework/parameters.hpp"
+#include "tx/impl/input/input_context.hpp"
 #include <stdexcept>
 
 using namespace tx::primitives;
@@ -14,7 +15,7 @@ namespace pe {
 class Application {
 public:
 	Application()
-	    : framework(tx::gm::FrameworkParameters{
+	    : framework(gm::FrameworkParameters{
 	          .Render{ .EnableVSync = false } }),
 	      gm() {
 		if (!init()) throw std::runtime_error(
@@ -32,10 +33,10 @@ private:
 		return true;
 	}
 
-	tx::gm::Framework framework;
+	gm::Framework framework;
 	Game gm;
 
-	void update() { gm.update(); }
+	void update() { gm.update(gm::InputContext(framework)); }
 	void render() { gm.render(); }
 };
 

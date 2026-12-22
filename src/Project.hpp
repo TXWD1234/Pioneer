@@ -1,15 +1,70 @@
 // Copyright (c) 2026 Pioneer. Licensed under the MIT License.
 
 #pragma once
+#include "tx/impl/geom_utils.hpp"
+#include "tx/impl/input/input_context.hpp"
 #include "tx/txlib.h"
 #include "render_engine.hpp"
 #include <bits/stdc++.h>
+#include <iostream>
 
 namespace pe {
 
+
+
 class CameraController {
-public:
 private:
+	using Key = gm::InputKey;
+
+public:
+	void update(gm::InputContext input) {
+		vec2 nuv = vec2(std::cos(m_state.rot.x),
+		                std::sin(m_state.rot.x));
+
+		if (input.keyDown(Key::W)) {
+			m_state.pos += vec3(nuv * 0.02f, 0.0f);
+		}
+		if (input.keyDown(Key::A)) {
+			m_state.pos += vec3(tx::leftPerp(nuv) * 0.02f, 0.0f);
+		}
+		if (input.keyDown(Key::S)) {
+			m_state.pos += vec3(nuv * -0.02f, 0.0f);
+		}
+		if (input.keyDown(Key::D)) {
+			m_state.pos += vec3(tx::rightPerp(nuv) * 0.02f, 0.0f);
+		}
+
+		dvec2 mousePos = input.mousePos();
+		uvec2 windowSize = input.getWindowSize();
+		if (m_state.first) {
+			m_state.first = false;
+			m_state.prevMousePos = mousePos;
+			return;
+		}
+
+		dvec2 delta = mousePos - m_state.prevMousePos;
+		delta.x = delta.x / windowSize.x * -tx::PI;
+		delta.y = delta.y / windowSize.y * -tx::PI;
+
+		m_state.rot += vec2(delta);
+
+		m_state.prevMousePos = mousePos;
+	}
+
+public:
+	// ================ Public Interface ================
+
+	vec3 getPos() const { return m_state.pos; }
+	vec2 getRotation() const { return m_state.rot; }
+
+private:
+	struct State_impl {
+		bool first = true;
+		dvec2 prevMousePos;
+
+		vec3 pos = { 0.0f, 0.5f, 0.5f }; // position
+		vec2 rot; // rotation
+	} m_state;
 };
 
 
@@ -34,7 +89,9 @@ public:
 public:
 	// ################ Contract Interface ################
 
-	void update() {
+	void update(gm::InputContext input) {
+		// ================ Triangle Spin ================
+
 		constexpr f32 radius = 0.2f;
 		f32 rsin = std::sin(degree);
 		f32 rcos = std::cos(degree);
@@ -52,6 +109,11 @@ public:
 		vertices[2].normal.y = rcos;
 
 		degree += degreeIncrement;
+
+		// ================ Camera Control ================
+		cc.update(input);
+		rr.cameraSetPos(cc.getPos());
+		rr.cameraSetRotation(cc.getRotation());
 	}
 
 	void render() {
@@ -60,6 +122,7 @@ public:
 
 private:
 	Renderer rr;
+	CameraController cc;
 
 private:
 	// clang-format off
