@@ -17,3 +17,8 @@ The state management, main loop and features will be implemented in Python.
 
 ### Concept Picture
 ![concept-picture](../docs/readme-assets/concept-picture.png)
+
+## 2026-12-21 23:40:44:<br>Category: Development Report<br>Topic: Week 1 Retrospective
+Most of this week's time was spent trying to understand the logic of 3D rendering. Given that I've never attempted or learned this pipeline, I'll consider that a time well-spent.
+At the end of the week a few utilities were made, including the TXGame: Framework Refactor and the CameraController.
+It is not yet the "game" as it current has zero game play features, but it is a full 3D rendering pipeline from scratch, so I'd say it is complete, for now.
