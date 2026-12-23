@@ -1,64 +1,84 @@
 // Copyright (c) 2026 Pioneer. Licensed under the MIT License.
 
 #pragma once
+#include "tx/impl/geom_utils.hpp"
 #include "tx/txlib.h"
 #include "render_engine.hpp"
 #include <bits/stdc++.h>
-#include <iostream>
 
 namespace pe {
 class CameraController {
 private:
-	using Key = gm::InputKey;
+	using enum gm::InputKey;
 
 public:
 	void update(gm::Input input) {
-		vec2 nuv = vec2(std::cos(m_state.rot.x),
-		                std::sin(m_state.rot.x));
+		// ---------------- Movement ----------------
 
-		if (input.keyDown(Key::W)) {
-			m_state.pos += vec3(nuv * 0.02f, 0.0f);
-		}
-		if (input.keyDown(Key::A)) {
-			m_state.pos += vec3(tx::leftPerp(nuv) * 0.02f, 0.0f);
-		}
-		if (input.keyDown(Key::S)) {
-			m_state.pos += vec3(nuv * -0.02f, 0.0f);
-		}
-		if (input.keyDown(Key::D)) {
-			m_state.pos += vec3(tx::rightPerp(nuv) * 0.02f, 0.0f);
-		}
+		vec2 nuv = vec2(std::cos(State.rot.x),
+		                std::sin(State.rot.x));
+		State.mov = {};
 
-		dvec2 mousePos = input.mousePos();
-		if (m_state.first) {
-			m_state.first = false;
-			m_state.prevMousePos = mousePos;
-			return;
+		if (input.keyDown(W)) {
+			State.mov += vec2(nuv);
+		}
+		if (input.keyDown(A)) {
+			State.mov += vec2(tx::leftPerp(nuv));
+		}
+		if (input.keyDown(S)) {
+			State.mov += vec2(-nuv);
+		}
+		if (input.keyDown(D)) {
+			State.mov += vec2(tx::rightPerp(nuv));
 		}
 
-		dvec2 delta = mousePos - m_state.prevMousePos;
+		f32 dist = tx::length(State.mov);
+		if (dist != 0.0f) State.mov = tx::normalize(State.mov);
+
+
+		// ---------------- Rotation ----------------
+
+		dvec2 delta = input.mouseDelta();
 		delta.x = delta.x * -tx::PI * 0.001f;
 		delta.y = delta.y * -tx::PI * 0.001f;
+		State.rot += vec2(delta);
+	}
 
-		m_state.rot += vec2(delta);
+public:
+	struct State_t {
+		vec2 mov = { 0.0f, 0.0f }; // movement direction
+		vec2 rot; // rotation
+	} State;
+};
 
-		m_state.prevMousePos = mousePos;
+class Player {
+public:
+	// ================ Contract Interface ================
+
+	void update(gm::Input input) {
+		cc.update(input);
+		m_state.pos += cc.State.mov * m_state.speed;
 	}
 
 public:
 	// ================ Public Interface ================
 
-	vec3 getPos() const { return m_state.pos; }
-	vec2 getRotation() const { return m_state.rot; }
+	vec3 getPos() const { return vec3(m_state.pos, State_impl::Height); }
+	vec2 getRot() const { return cc.State.rot; }
 
 private:
-	struct State_impl {
-		bool first = true;
-		dvec2 prevMousePos;
+	// ================ Members ================
 
-		vec3 pos = { 0.0f, 0.5f, 0.5f }; // position
-		vec2 rot; // rotation
+	struct State_impl {
+		static constexpr f32 Height = 0.5f;
+		f32 speed = 0.02f;
+		vec2 pos = { 0.0f, 0.5f };
 	} m_state;
+
+private:
+	// ================ Components ================
+
+	CameraController cc;
 };
 
 
@@ -106,10 +126,11 @@ public:
 
 		degree += degreeIncrement;
 
-		// ================ Camera Control ================
-		cc.update(input);
-		rr.cameraSetPos(cc.getPos());
-		rr.cameraSetRotation(cc.getRotation());
+		// ================ Player ================
+
+		player.update(input);
+		rr.cameraSetPos(player.getPos());
+		rr.cameraSetRotation(player.getRot());
 	}
 
 	void render() {
@@ -124,7 +145,7 @@ public:
 
 private:
 	Renderer rr;
-	CameraController cc;
+	Player player;
 
 private:
 	// clang-format off
