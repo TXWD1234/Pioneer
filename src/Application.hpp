@@ -21,15 +21,15 @@ public:
 
 	void run() {
 		framework.run([this]() { update(); },
-		              [this]() { render(); });
+		              [this]() { render(); },
+		              gm::StatManager::ReportFunc);
 	}
 
 private:
 	bool init() {
-		stbi_set_flip_vertically_on_load(true);
-
 		framework.input().mouseLock();
-		framework.window().onResize([this](uvec2 dimension) { gm.resize(dimension); });
+		framework.window().onResize(
+		    [this](uvec2 dimension) { gm.resize(dimension); });
 
 		return true;
 	}

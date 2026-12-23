@@ -35,7 +35,6 @@ public:
 		f32 dist = tx::length(State.mov);
 		if (dist != 0.0f) State.mov = tx::normalize(State.mov);
 
-
 		// ---------------- Rotation ----------------
 
 		dvec2 delta = input.mouseDelta();
