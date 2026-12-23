@@ -25,8 +25,9 @@ struct RendererParameters {
 
 	struct Camera {
 		f32 near = 0.1f;
-		f32 far = 1.0f;
+		f32 far = 64.0f;
 		f32 fov = tx::HALF_PI;
+		f32 aspect = 1.0f;
 	} camera;
 };
 
@@ -49,7 +50,8 @@ public:
 
 		// ---------------- Camera State Init ----------------
 
-		m_state.camera.fovCoef = clipFindFovCoef_impl(param.camera.fov);
+		m_state.camera.fovCoefy = clipFindFovCoef_impl(param.camera.fov);
+		m_state.camera.fovCoefx = m_state.camera.fovCoefy / param.camera.aspect;
 		m_state.camera.zclipA = clipFindA_impl(param.camera.near, param.camera.far);
 		m_state.camera.zclipB = clipFindB_impl(param.camera.near, param.camera.far);
 
@@ -77,7 +79,13 @@ public:
 	}
 
 	void cameraSetFov(f32 fov) {
-		m_state.camera.fovCoef = clipFindFovCoef_impl(fov);
+		m_state.camera.fovCoefy = clipFindFovCoef_impl(fov);
+		m_state.camDiff = true;
+	}
+
+	/// @param aspect ratio of width to height (w / h)
+	void cameraSetAspect(f32 aspect) {
+		m_state.camera.fovCoefx = m_state.camera.fovCoefy / aspect;
 		m_state.camDiff = true;
 	}
 
@@ -106,7 +114,8 @@ private:
 			vec3 left = vec3{ 0.0f, 1.0f, 0.0f }; // y axis
 			vec3 up = vec3{ 0.0f, 0.0f, 1.0f }; // z axis
 			f32 zclipA, zclipB;
-			f32 fovCoef; // 1 / tan(fov/2)
+			f32 fovCoefx; // 1 / tan(fov/2) / aspect
+			f32 fovCoefy; // 1 / tan(fov/2)
 		} camera;
 	} m_state;
 
@@ -145,10 +154,10 @@ private:
 		auto& s = m_state.camera;
 		// clang-format off
 		return mat4::fromRows(
-			vec4{ s.fovCoef, 0        , 0       , 0        },
-		    vec4{ 0        , s.fovCoef, 0       , 0        },
-		    vec4{ 0        , 0        , s.zclipA, s.zclipB },
-		    vec4{ 0        , 0        , 1       , 0        });
+			vec4{ s.fovCoefx, 0         , 0       , 0        },
+		    vec4{ 0         , s.fovCoefy, 0       , 0        },
+		    vec4{ 0         , 0         , s.zclipA, s.zclipB },
+		    vec4{ 0         , 0         , 1       , 0        });
 		// clang-format on
 	}
 

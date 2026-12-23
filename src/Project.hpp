@@ -1,23 +1,18 @@
 // Copyright (c) 2026 Pioneer. Licensed under the MIT License.
 
 #pragma once
-#include "tx/impl/geom_utils.hpp"
-#include "tx/impl/input/input_context.hpp"
 #include "tx/txlib.h"
 #include "render_engine.hpp"
 #include <bits/stdc++.h>
 #include <iostream>
 
 namespace pe {
-
-
-
 class CameraController {
 private:
 	using Key = gm::InputKey;
 
 public:
-	void update(gm::InputContext input) {
+	void update(gm::Input input) {
 		vec2 nuv = vec2(std::cos(m_state.rot.x),
 		                std::sin(m_state.rot.x));
 
@@ -35,7 +30,6 @@ public:
 		}
 
 		dvec2 mousePos = input.mousePos();
-		uvec2 windowSize = input.getWindowSize();
 		if (m_state.first) {
 			m_state.first = false;
 			m_state.prevMousePos = mousePos;
@@ -43,8 +37,8 @@ public:
 		}
 
 		dvec2 delta = mousePos - m_state.prevMousePos;
-		delta.x = delta.x / windowSize.x * -tx::PI;
-		delta.y = delta.y / windowSize.y * -tx::PI;
+		delta.x = delta.x * -tx::PI * 0.001f;
+		delta.y = delta.y * -tx::PI * 0.001f;
 
 		m_state.rot += vec2(delta);
 
@@ -89,7 +83,9 @@ public:
 public:
 	// ################ Contract Interface ################
 
-	void update(gm::InputContext input) {
+	// ================ Main Loop ================
+
+	void update(gm::Input input) {
 		// ================ Triangle Spin ================
 
 		constexpr f32 radius = 0.2f;
@@ -118,6 +114,12 @@ public:
 
 	void render() {
 		rr.draw(vertices);
+	}
+
+	// ================ Control ================
+
+	void resize(uvec2 dimension) {
+		rr.cameraSetAspect(static_cast<f32>(dimension.x) / dimension.y);
 	}
 
 private:

@@ -2,11 +2,6 @@
 
 #pragma once
 #include "Project.hpp"
-#include "tx/game.h"
-#include "tx/impl/framework/framework.hpp"
-#include "tx/impl/framework/parameters.hpp"
-#include "tx/impl/input/input_context.hpp"
-#include <stdexcept>
 
 using namespace tx::primitives;
 
@@ -16,6 +11,8 @@ class Application {
 public:
 	Application()
 	    : framework(gm::FrameworkParameters{
+	          .Window{},
+	          .MainLoop{},
 	          .Render{ .EnableVSync = false } }),
 	      gm() {
 		if (!init()) throw std::runtime_error(
@@ -30,13 +27,17 @@ public:
 private:
 	bool init() {
 		stbi_set_flip_vertically_on_load(true);
+
+		framework.input().mouseLock();
+		framework.window().onResize([this](uvec2 dimension) { gm.resize(dimension); });
+
 		return true;
 	}
 
 	gm::Framework framework;
 	Game gm;
 
-	void update() { gm.update(gm::InputContext(framework)); }
+	void update() { gm.update(framework.input()); }
 	void render() { gm.render(); }
 };
 
