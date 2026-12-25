@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Pioneer. Licensed under the MIT License.
 
 #pragma once
+#include "mesh_asset.hpp"
 #include "tx/math.h"
 #include "tx/graphics.h"
 #include <span>

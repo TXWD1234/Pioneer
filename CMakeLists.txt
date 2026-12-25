@@ -14,6 +14,7 @@ endif()
 set(libs "${CMAKE_SOURCE_DIR}/libs")
 set(src "${CMAKE_SOURCE_DIR}/src")
 
+#include("${CMAKE_SOURCE_DIR}/local_path.cmake" OPTIONAL)
 include("${libs}/add_txlib.cmake")
 
 # TXLib
@@ -21,12 +22,24 @@ tx_add_txlib(
 	LOCAL_DIR "$ENV{HOME}/Programming/dev/libs/TXLib"
 )
 set(CMakeUtils "${TXLib_SOURCE_DIR}/cmake")
+include("${CMakeUtils}/add_lib.cmake")
+
+# fastgltf
+tx_add_lib(
+	NAME fastgltf
+	LOCAL_DIR "${fastgltf_LOCAL_DIR}"
+	REPOSITORY https://github.com/spnda/fastgltf
+	VERSION v1.0.3
+)
 
 add_executable(TXProject 
 	"${src}/main.cpp"
+	"${src}/Application.hpp"	
 	"${src}/Project.hpp"
 	"${src}/infrastructure.hpp"
 	"${src}/render_engine.hpp"
+	"${src}/mesh_asset.hpp"
+	"${src}/mesh_asset.cpp"
 )
 target_include_directories(TXProject PRIVATE 
 	"${CMAKE_SOURCE_DIR}"
@@ -40,6 +53,7 @@ target_compile_features(TXProject PUBLIC cxx_std_23)
 # dependencies
 target_link_libraries(TXProject PRIVATE
 	TXLib
+	fastgltf::fastgltf
 )
 
 # optimization
