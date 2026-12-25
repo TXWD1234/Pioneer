@@ -43,32 +43,6 @@ public:
 	      }()) {}
 
 public:
-	// ================ Public Interface ================
-
-	// ---------------- Buffer ----------------
-
-	struct Material {};
-	struct Buffers {
-		std::vector<vec3> PositionBuffer; // vertex array
-		std::vector<vec3> NormalBuffer; // vertex array
-		std::vector<vec2> UVBuffer; // vertex array
-		std::vector<u32> IndexBuffer; // index array
-		std::vector<Material> MaterialBuffer;
-		// per mesh node index buffer storing indices nodes (mesh -> node)
-		std::vector<u32> MeshNodeBuffer;
-		// model matrix per node (the node data buffer)
-		std::vector<mat4> NodeMatrixBuffer;
-	};
-
-	const Buffers& buffers() const { return m_data.value(); }
-	// call after uploaded buffers to GPU
-	void releaseBuffers() { m_data.reset(); }
-
-	// ---------------- Meta Access ----------------
-
-
-
-private:
 	/**
 	 * All index arrays (with suffix "Index") are inclusive psa.
 	 * Imagine an "Array" suffix for all second level members in m_meta
@@ -85,7 +59,7 @@ private:
 		u32 vertex, index;
 	};
 
-	struct Meta_impl {
+	struct Meta {
 		struct {
 			std::vector<u32> meshIndex; // size = model; mapping mesh array
 		} model;
@@ -93,13 +67,42 @@ private:
 			// size = mesh; mapping vertex array
 			std::vector<ModelSize> vertexIndex;
 			// size = mesh; mapping material buffer; (the mesh data buffer)
-			std::vector<u32> material;
 			std::vector<u32> nodeIndex; // size = mesh; mapping node
 		} mesh;
-	} m_meta;
+	};
+
+public:
+	// ================ Public Interface ================
+
+	// ---------------- Buffer ----------------
+
+	struct Material {};
+	// mesh data
+	struct Buffers {
+		std::vector<vec3> PositionBuffer; // vertex array
+		std::vector<vec3> NormalBuffer; // vertex array
+		std::vector<vec2> UVBuffer; // vertex array
+		std::vector<u32> IndexBuffer; // index array
+		std::vector<Material> MaterialBuffer;
+		// per mesh node index buffer storing indices nodes (mesh -> node)
+		std::vector<u32> MeshNodeBuffer;
+		// model matrix per node (the node data buffer)
+		std::vector<mat4> NodeMatrixBuffer;
+		std::vector<u32> MeshMaterialBuffer;
+	};
+
+	// call after uploaded buffers to GPU
+	void releaseBuffers() { m_data.reset(); }
+
+	const Buffers& buffers() const { return m_data.value(); }
+	// since Meta is already a perfectly composed, read only index array
+	// collection, and this class is so low level already, there's no point
+	// encapsulating it, therefore it is expose directly.
+	const Meta& meta() const { return m_meta; }
 
 private:
 	std::optional<Buffers> m_data;
+	Meta m_meta;
 
 private:
 	void load_impl(std::span<const std::filesystem::path> paths);

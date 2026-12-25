@@ -53,7 +53,7 @@ constexpr tx::Mat<R, C, T> toTx(const fastgltf::math::mat<T, R, C>& m) {
 namespace pe {
 struct MeshAsset::Loader {
 	pe::MeshAsset::Buffers m_data;
-	pe::MeshAsset::Meta_impl m_meta;
+	pe::MeshAsset::Meta m_meta;
 
 	void load(std::span<const std::filesystem::path> paths) { load_impl(paths); }
 
@@ -171,7 +171,7 @@ private:
 			acc += parent.primitives.size();
 		}
 		m_state.parentMeshPSA.back() = acc;
-		m_meta.model.meshIndex.push_back(m_meta.mesh.material.size());
+		m_meta.model.meshIndex.push_back(m_data.MeshMaterialBuffer.size());
 
 		// load nodes
 		if (m_state.asset.scenes.empty()) throw badFileError(
@@ -236,7 +236,7 @@ private:
 		// material
 		if (!mesh.materialIndex) throw badFileError(
 			"Missing primitive field: material.");
-		m_meta.mesh.material.push_back(
+		m_data.MeshMaterialBuffer.push_back(
 		    m_state.materialRoot + mesh.materialIndex.value());
 
 		// indices
