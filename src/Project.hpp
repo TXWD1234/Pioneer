@@ -87,7 +87,7 @@ public:
 	// ################ Lifetime ################
 
 	Game()
-	    : rr(RendererParameters{
+	    : rr(TriangleRendererParameters{
 	          tx::readWholeFileText("assets/shaders/vertex.vert"),
 	          tx::readWholeFileText("assets/shaders/fragment.frag"),
 	          64,
@@ -143,7 +143,7 @@ public:
 	}
 
 private:
-	Renderer rr;
+	TriangleRenderer rr;
 	Player player;
 
 private:

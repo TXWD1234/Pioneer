@@ -148,7 +148,8 @@ private:
 	void loadInit_impl() {
 		// init psa
 		m_meta.model.meshIndex.push_back(0);
-		m_meta.mesh.vertexIndex.push_back({ 0, 0 });
+		m_meta.mesh.vertexIndex.push_back(0);
+		m_meta.mesh.indexIndex.push_back(0);
 		m_meta.mesh.nodeIndex.push_back(0);
 	}
 
@@ -231,7 +232,7 @@ private:
 
 	void loadModelMesh_impl(const ftf::Primitive& mesh) {
 		if (mesh.type != ftf::PrimitiveType::Triangles) [[unlikely]]
-			throw badFileError("Unsupported primitibe type.");
+			throw badFileError("Unsupported primitive type.");
 
 		// material
 		if (!mesh.materialIndex) throw badFileError(
@@ -265,9 +266,8 @@ private:
 		access(mesh, "TEXCOORD_0");
 		accessorCopy(m_data.UVBuffer.data() + vertexPrevSize);
 
-		m_meta.mesh.vertexIndex.push_back(
-		    { static_cast<u32>(m_data.PositionBuffer.size()),
-			  static_cast<u32>(m_data.IndexBuffer.size()) });
+		m_meta.mesh.vertexIndex.push_back(static_cast<u32>(m_data.PositionBuffer.size()));
+		m_meta.mesh.indexIndex.push_back(static_cast<u32>(m_data.IndexBuffer.size()));
 	}
 
 	void loadModelMaterials_impl() {

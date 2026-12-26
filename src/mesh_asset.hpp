@@ -55,18 +55,14 @@ public:
 	 * Draw primitive (per MDI command): mesh
 	 */
 
-	struct ModelSize {
-		u32 vertex, index;
-	};
-
 	struct Meta {
 		struct {
 			std::vector<u32> meshIndex; // size = model; mapping mesh array
 		} model;
 		struct {
 			// size = mesh; mapping vertex array
-			std::vector<ModelSize> vertexIndex;
-			// size = mesh; mapping material buffer; (the mesh data buffer)
+			std::vector<u32> vertexIndex;
+			std::vector<u32> indexIndex;
 			std::vector<u32> nodeIndex; // size = mesh; mapping node
 		} mesh;
 	};
@@ -78,29 +74,52 @@ public:
 
 	struct Material {};
 	// mesh data
-	struct Buffers {
-		std::vector<vec3> PositionBuffer; // vertex array
-		std::vector<vec3> NormalBuffer; // vertex array
-		std::vector<vec2> UVBuffer; // vertex array
-		std::vector<u32> IndexBuffer; // index array
-		std::vector<Material> MaterialBuffer;
-		// per mesh node index buffer storing indices nodes (mesh -> node)
-		std::vector<u32> MeshNodeBuffer;
-		// model matrix per node (the node data buffer)
-		std::vector<mat4> NodeMatrixBuffer;
-		std::vector<u32> MeshMaterialBuffer;
+	struct BufferView {
+		// clang-format off
+		std::span<const u32>      IndexBuffer; // SBO
+		std::span<const vec3>     PositionBuffer;
+		std::span<const vec3>     NormalBuffer;
+		std::span<const vec2>     UVBuffer;
+		std::span<const Material> MaterialBuffer;
+		std::span<const u32>      MeshNodeIndexBuffer;
+		std::span<const u32>      MeshNodeBuffer; // points to m_meta.mesh.nodeIndex
+		std::span<const mat4>     NodeMatrixBuffer;
+		std::span<const u32>      MeshMaterialBuffer;
+		// clang-format on
 	};
 
 	// call after uploaded buffers to GPU
 	void releaseBuffers() { m_data.reset(); }
 
-	const Buffers& buffers() const { return m_data.value(); }
+	// all buffers are uploaded to GPU
+	BufferView buffers() const {
+		const Buffers& d = m_data.value();
+		return BufferView{
+			d.IndexBuffer, d.PositionBuffer, d.NormalBuffer, d.UVBuffer,
+			d.MaterialBuffer, m_meta.mesh.nodeIndex, d.MeshNodeBuffer,
+			d.NodeMatrixBuffer, d.MeshMaterialBuffer
+		};
+	}
 	// since Meta is already a perfectly composed, read only index array
 	// collection, and this class is so low level already, there's no point
 	// encapsulating it, therefore it is expose directly.
 	const Meta& meta() const { return m_meta; }
 
 private:
+	struct Buffers {
+		// clang-format off
+		std::vector<vec3>     PositionBuffer; // vertex array
+		std::vector<vec3>     NormalBuffer; // vertex array
+		std::vector<vec2>     UVBuffer; // vertex array
+		std::vector<u32>      IndexBuffer; // index array
+		std::vector<Material> MaterialBuffer;
+		// per mesh node index buffer storing indices nodes (mesh -> node)
+		std::vector<u32>      MeshNodeBuffer;
+		// model matrix per node (the node data buffer)
+		std::vector<mat4>     NodeMatrixBuffer;
+		std::vector<u32>      MeshMaterialBuffer; // size = mesh
+		// clang-format on
+	};
 	std::optional<Buffers> m_data;
 	Meta m_meta;
 
