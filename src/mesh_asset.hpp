@@ -72,7 +72,22 @@ public:
 
 	// ---------------- Buffer ----------------
 
-	struct Material {};
+	struct alignas(16) Material {
+		vec4 baseColorFactor = { 0.0f, 1.0f, 1.0f, 1.0f };
+		vec3 emissiveFactor = { 0.0f, 0.0f, 0.0f };
+		f32 metallicFactor = 1.0f;
+
+		f32 roughnessFactor = 1.0f;
+		f32 alphaCutoff = 0.5f;
+		u32 alphaMode = 0; // 0 = Opaque, 1 = Mask, 2 = Blend
+		u32 doubleSided = 0;
+
+		// Texture indices into your texture array / bindless table (-1 = no texture)
+		i32 baseColorTex = -1;
+		i32 metallicRoughnessTex = -1;
+		i32 normalTex = -1;
+		i32 emissiveTex = -1;
+	};
 	// mesh data
 	struct BufferView {
 		// clang-format off
