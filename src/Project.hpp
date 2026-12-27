@@ -95,20 +95,58 @@ public:
 		framework.input().mouseLock();
 		framework.input().onKey(
 		    [this](gm::InputKey key, gm::InputAction action, gm::InputMod mod) {
+			    static bool flash = false;
+			    static bool flasha = false;
+			    static constexpr f32 factor = 4.0f;
 			    if (action == gm::InputAction::Release) return;
 			    using enum gm::InputKey;
 			    switch (key) {
 			    case Left:
-
+				    if (tx::enumIncludeAny(mod, gm::InputMod::Alt))
+					    rrState.lighting.constantFactor *= 1.1f;
+				    else
+					    rrState.lighting.intensity /= 1.1f;
 				    break;
 			    case Right:
-
+				    if (tx::enumIncludeAny(mod, gm::InputMod::Alt))
+					    rrState.lighting.constantFactor /= 1.1f;
+				    else
+					    rrState.lighting.intensity *= 1.1f;
 				    break;
 			    case Up:
-
+				    if (tx::enumIncludeAny(mod, gm::InputMod::Alt))
+					    rrState.lighting.quadraticFactor /= 1.1f;
+				    else
+					    rrState.lighting.linearFactor /= 1.1f;
 				    break;
 			    case Down:
-
+				    if (tx::enumIncludeAny(mod, gm::InputMod::Alt))
+					    rrState.lighting.quadraticFactor *= 1.1f;
+				    else
+					    rrState.lighting.linearFactor *= 1.1f;
+				    break;
+			    case Enter:
+				    rrState.lighting = {};
+			    case Space:
+				    if (!tx::enumIncludeAny(mod, gm::InputMod::Alt)) {
+					    if (flasha) {
+						    rrState.lighting.intensity /= factor;
+						    rrState.lighting.constantFactor *= factor;
+					    } else {
+						    rrState.lighting.intensity *= factor;
+						    rrState.lighting.constantFactor /= factor;
+					    }
+					    flasha = !flasha;
+				    } else {
+					    if (flash) {
+						    rrState.lighting.linearFactor *= factor;
+						    rrState.lighting.quadraticFactor *= factor;
+					    } else {
+						    rrState.lighting.linearFactor /= factor;
+						    rrState.lighting.quadraticFactor /= factor;
+					    }
+					    flash = !flash;
+				    }
 				    break;
 			    default: break;
 			    }

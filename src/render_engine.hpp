@@ -38,9 +38,12 @@ struct MeshRendererParameters {
 
 	struct Spotlight {
 		vec3 pos = vec3{ 0.3f, -0.8f, -0.75f }; // relative to cam pos
+		tx::RGB tint = tx::MikuColorEnd;
+		//tx::RGB tint = tx::White;
 		f32 theta = tx::PI / 12.0f;
 		f32 edge = tx::PI / 8.0f;
 		f32 speed = 0.2f;
+		f32 intensity = 0.6f;
 	} spotlight;
 };
 
@@ -199,6 +202,8 @@ private:
 			f32 inner;
 			vec3 normal;
 			f32 outer;
+			tx::RGB tint;
+			f32 intensity;
 		} spotlight;
 	};
 	re::UniformObject<EnvUniform> m_envUniform;
@@ -320,6 +325,8 @@ private:
 		    std::cos(param.spotlight.theta * 0.5f);
 		m_envUniform.spotlight.outer =
 		    std::cos((param.spotlight.theta + param.spotlight.edge) * 0.5f);
+		m_envUniform.spotlight.tint = param.spotlight.tint.normalized();
+		m_envUniform.spotlight.intensity = param.spotlight.intensity;
 	}
 
 	static CameraState updateCameraState_impl(const Parameters::Camera& param) {

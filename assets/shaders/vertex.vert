@@ -49,6 +49,8 @@ layout(std140, binding = 1) uniform Env {
 	float sl_inner;
 	vec3 sl_normal;
 	float sl_outer;
+	vec3 sl_tint;
+	float sl_intensity;
 };
 
 layout(std430, binding = 0) readonly buffer a {	mat4 in_instanceMatrix[]; };

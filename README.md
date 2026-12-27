@@ -22,6 +22,9 @@ The state management, main loop and features will be implemented in Python.
 ![concept-picture](docs/readme-assets/concept-picture.png)
 
 # Screenshot
+![Screenshot](docs/readme-assets/2-1.png)
+![Screenshot](docs/readme-assets/2-2.png)
+![Screenshot](docs/readme-assets/2-3.png)
 ![Screenshot](docs/readme-assets/3d-triangle-demo.png)
 
 # Installation
@@ -66,3 +69,18 @@ glMakeTextureHandleNonResidentARB is null
 ## Compatibility Issues
 **The pre-build binary does not work on Windows, and is compiled targeting Arch Linux. Windows users please download the source code and build from source.**
 There are known issues for the graphics pipeline to render properly on the AMD GPUs. NVIDIA GPUs was tested to be compatible.
+
+# Controls
+| KeyBind   | Action                               |
+| --------- | ------------------------------------ |
+| Left      | Decrease intensity                   |
+| Alt+Left  | Decrease constantFactor              |
+| Right     | Increase intensity                   |
+| Alt+Right | Increase constantFactor              |
+| Up        | Increase linearFactor                |
+| Alt+Up    | Increase quadraticFatcor             |
+| Down      | Decrease linearFactor                |
+| Alt+Down  | Decrease quadraticFatcor             |
+| Space     | Flash intensity + constantFactor     |
+| Alt+Space | Flash linearFactor + quadraticFactor |
+| Enter     | Reset                                |

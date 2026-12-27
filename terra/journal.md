@@ -23,4 +23,13 @@ Most of this week's time was spent trying to understand the logic of 3D renderin
 At the end of the week a few utilities were made, including the TXGame: Framework Refactor and the CameraController.
 It is not yet the "game" as it current has zero game play features, but it is a full 3D rendering pipeline from scratch, so I'd say it is complete, for now.
 
-
+## 2026-12-27 15:58:02:<br>Category: Development Report<br>Topic: Week 2 Retrospective
+*This week is when it starts to look like what it's meant to be.*
+If I were to say last week it was all infrastructure and low level logic, then this week is those infrastructures showing their affects.
+With mesh rendering implemented and granted the capability of rendering 3D models, this project can finally display a scene and thus become graphically appealing.
+Two major entities were implemented this week: `MeshAsset` the model loader, and `MeshRenderer` the renderer.
+Building on `fastgltf` library, `MeshAsset` loads basic glTF files (.glb) and produce a collection of buffers to be uploaded to the GPU, as well as a collection of meta index arrays to dispatch the draw calls.
+`MeshRenderer` was based on the previous `TriangleRenderer`'s 3D perspective math implementation, added Multi Draw Indirect draw command composition and Lighting, Spotlight effect features.
+The shader implementation is also worth mentioning. The vertex shader uses the uploaded buffers and produce teh final `gl_Position` vector, as well as the context for the fragment shader. The fragment shader uses the context provided by the vertex shader and calculate the lighting attenuation of each pixel fragment.
+Finally, in `Game` class, an interactive interface was implemented to test and experiment with the global lighting in real time.
+*You know, there is just some unknown joy when you tweak parameters around and see them take effects on the screen.*

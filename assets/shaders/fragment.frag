@@ -33,6 +33,8 @@ layout(std140, binding = 1) uniform Env {
 	float sl_inner;
 	vec3 sl_normal;
 	float sl_outer;
+	vec3 sl_tint;
+	float sl_intensity;
 };
 layout(std430, binding = 2) readonly buffer c {	Vec3 in_normal[]; };
 
@@ -56,7 +58,7 @@ void main() {
 
 	vec3 sl_dir = normalize(sl_relPos);
 	float sl_theta = dot(sl_dir, sl_normal);
-	float sl_alpha = 0.6 * smoothstep(sl_outer, sl_inner, sl_theta) * max(dot(normal, sl_dir), 0.0);
+	float sl_alpha = sl_intensity * smoothstep(sl_outer, sl_inner, sl_theta) * max(dot(normal, sl_dir), 0.0);
 
-	FragColor = vec4((sl_alpha + attenuation) * color, 1.0);
+	FragColor = vec4((sl_alpha * sl_tint + attenuation) * color, 1.0);
 }
