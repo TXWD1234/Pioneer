@@ -41,6 +41,7 @@ public:
 		delta.x = delta.x * -tx::PI * 0.001f;
 		delta.y = delta.y * -tx::PI * 0.001f;
 		State.rot += vec2(delta);
+		State.rot.y = std::clamp(State.rot.y, -0.5f * tx::PI, 0.5f * tx::PI);
 	}
 
 public:
@@ -87,11 +88,11 @@ public:
 	// ################ Lifetime ################
 
 	Game()
-	    : rr(TriangleRendererParameters{
+	    : rr(MeshRendererParameters{
 	          tx::readWholeFileText("assets/shaders/vertex.vert"),
 	          tx::readWholeFileText("assets/shaders/fragment.frag"),
-	          64,
-	          {} }) {
+	          {},
+	          MeshAsset("assets/models/cube.glb") }) {
 	}
 
 	Game(const Game& other) = delete;
@@ -105,26 +106,6 @@ public:
 	// ================ Main Loop ================
 
 	void update(gm::Input input) {
-		// ================ Triangle Spin ================
-
-		constexpr f32 radius = 0.2f;
-		f32 rsin = std::sin(degree);
-		f32 rcos = std::cos(degree);
-
-		vertices[1].pos.x = 0.5f + rcos * radius;
-		vertices[1].pos.y = 0.5f + rsin * radius;
-		vertices[0].pos.x = 0.5f + -rcos * radius;
-		vertices[0].pos.y = 0.5f + -rsin * radius;
-
-		vertices[0].normal.x = -rsin;
-		vertices[0].normal.y = rcos;
-		vertices[1].normal.x = -rsin;
-		vertices[1].normal.y = rcos;
-		vertices[2].normal.x = -rsin;
-		vertices[2].normal.y = rcos;
-
-		degree += degreeIncrement;
-
 		// ================ Player ================
 
 		player.update(input);
@@ -133,7 +114,12 @@ public:
 	}
 
 	void render() {
-		rr.draw(vertices);
+		rr.draw(1, [](MeshRenderer::DrawRegister& draw) {
+			draw.model(0, [](MeshRenderer::ModelDrawRegister& draw) {
+				draw.instance(MeshRenderer::findInstanceTransformation(
+				    { 3.0f, 0.5f, 0.5f }, {}, { 1.0f, 1.0f, 1.0f }));
+			});
+		});
 	}
 
 	// ================ Control ================
@@ -143,20 +129,7 @@ public:
 	}
 
 private:
-	TriangleRenderer rr;
+	MeshRenderer rr;
 	Player player;
-
-private:
-	// clang-format off
-	std::array<Vertex, 3> vertices = {
-		Vertex{vec3(0.5f, 1.0f, 0.75f), vec3{0.0f, 1.0f, 0.0f}, tx::MikuColorBegin.compress()},
-		Vertex{vec3(0.5f, 0.0f, 0.75f), vec3{0.0f, 1.0f, 0.0f}, tx::MikuColorBegin.compress()},
-		Vertex{vec3(0.5f, 0.5f, 0.25f), vec3{0.0f, 1.0f, 0.0f}, tx::MikuColorBegin.compress()}
-	};
-	// clang-format on
-
-private:
-	f32 degree = 0;
-	f32 degreeIncrement = tx::PI / 72;
 };
 } // namespace pe

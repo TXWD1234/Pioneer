@@ -74,6 +74,6 @@ void main() {
 	float direction = dot(normal, forward);
 
 	color = material.baseColorFactor;
-	color.xyz *= 2.0 / (1.0 + gl_Position.w * 4.0);
+	color.xyz *= 1.0 / (1.0 + gl_Position.w * 0.5);
 	//color.xyz *= mix(0.25, 1.0, abs(direction));
 }
