@@ -39,6 +39,12 @@ layout(std140, binding = 0) uniform Cam {
 	mat4 transformation;
 	vec3 campos;
 };
+layout(std140, binding = 1) uniform Env {
+	vec3 sl_pos;
+	float sl_inner;
+	vec3 sl_normal;
+	float sl_outer;
+};
 
 layout(std430, binding = 0) readonly buffer a {	mat4 in_instanceMatrix[]; };
 layout(std430, binding = 1) readonly buffer b {	Vec3 in_position[]; };
@@ -52,6 +58,8 @@ layout(std430, binding = 8) readonly buffer i {	uint in_meshMaterial[]; };
 
 out vec3 color;
 out vec3 relPos;
+out vec3 sl_relPos;
+out flat vec3 normal;
 
 void main() {
 	uint meshIndex = uint(gl_DrawID);
@@ -73,10 +81,10 @@ void main() {
 	    transformation[2][3]
 	);
 
-	vec3 normal = toVec3(in_normal[gl_VertexID]);
-	float direction = dot(normal, forward);
-
 	color = material.baseColorFactor.xyz;
 	relPos = worldPos.xyz - campos;
+	sl_relPos = worldPos.xyz - sl_pos;
+	normal = normalize(mat3(in_instanceMatrix[instanceIndex]) * mat3(in_nodeMatrix[nodeIndex]) * toVec3(in_normal[gl_VertexID]));
+
 	//color.xyz *= mix(0.25, 1.0, abs(direction));
 }

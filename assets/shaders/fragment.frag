@@ -2,14 +2,56 @@
 #extension GL_ARB_gpu_shader_int64 : require
 #extension GL_ARB_bindless_texture : require
 
+struct Vec3 {
+	float data[3];
+};
+vec3 toVec3(float[3] arr) {
+	return vec3(arr[0], arr[1], arr[2]);
+}
+vec3 toVec3(Vec3 arr) {
+	return toVec3(arr.data);
+}
+vec4 toVec4(float[3] arr) {
+	return vec4(arr[0], arr[1], arr[2], 1.0);
+}
+vec4 toVec4(Vec3 arr) {
+	return toVec4(arr.data);
+}
+
+
+layout(std140, binding = 0) uniform Cam {
+	mat4 transformation;
+	vec3 campos;
+};
+layout(std140, binding = 1) uniform Env {
+	vec3 sl_pos;
+	float sl_inner;
+	vec3 sl_normal;
+	float sl_outer;
+};
+layout(std430, binding = 2) readonly buffer c {	Vec3 in_normal[]; };
+
+
 layout(location = 0) out vec4 FragColor;
 
 in vec3 color;
 in vec3 relPos;
+in vec3 sl_relPos;
+in flat vec3 normal;
 
 void main() {
 	float dist = length(relPos);
-	float attenuation = 16.0 / (16.0 + 4.0 * dist + 0.1 * dist * dist);
+	vec3 forward = vec3(
+	    transformation[0][3],
+	    transformation[1][3],
+	    transformation[2][3]
+	);
 
-	FragColor = vec4(attenuation * color, 1.0);
+	float attenuation = 16.0 / (16.0 + 4.0 * dist + 0.1 * dist * dist) * max(dot(normal, relPos / dist), 0.0);
+
+	vec3 sl_dir = normalize(sl_relPos);
+	float sl_theta = dot(sl_dir, sl_normal);
+	float sl_alpha = 0.6 * smoothstep(sl_outer, sl_inner, sl_theta) * max(dot(normal, sl_dir), 0.0);
+
+	FragColor = vec4((sl_alpha + attenuation) * color, 1.0);
 }

@@ -58,6 +58,7 @@ public:
 		      };
 	      }()) {
 		m_camUniform.binding = CameraUniformBinding;
+		m_envUniform.binding = EnvironmentUniformBinding;
 
 		// ---------------- Camera State Init ----------------
 
@@ -154,25 +155,21 @@ public:
 
 	void cameraSetPos(vec3 pos) {
 		m_state.camera.pos = pos;
-		m_state.camera.diff = true;
 	}
 
 	// angle.x is horizontal rotation, range: [0, 2pi]
 	// angle.y is vertical rotation, unit: [-pi/2, pi/2]
 	void cameraSetRotation(vec2 angle) {
 		rotate_impl(angle);
-		m_state.camera.diff = true;
 	}
 
 	void cameraSetFov(f32 fov) {
 		m_state.camera.fovCoefy = clipFindFovCoef_impl(fov);
-		m_state.camera.diff = true;
 	}
 
 	/// @param aspect ratio of width to height (w / h)
 	void cameraSetAspect(f32 aspect) {
 		m_state.camera.fovCoefx = m_state.camera.fovCoefy / aspect;
-		m_state.camera.diff = true;
 	}
 
 private:
@@ -194,9 +191,18 @@ private:
 
 	struct alignas(16) CameraUniform {
 		mat4 transformation;
-		vec3 pos;
+		alignas(16) vec3 pos;
 	};
 	re::UniformObject<CameraUniform> m_camUniform;
+	struct alignas(16) EnvUniform {
+		struct alignas(16) {
+			vec3 pos;
+			f32 inner;
+			vec3 normal;
+			f32 outer;
+		} spotlight;
+	};
+	re::UniformObject<EnvUniform> m_envUniform;
 
 	MeshAsset m_mesh;
 	using Command = re::MDIDCM::Command;
@@ -205,7 +211,6 @@ private:
 
 	struct {
 		struct {
-			bool diff = false;
 			vec3 pos = vec3{ 0.0f, 0.5f, 0.5f };
 			vec3 forward = vec3{ 1.0f, 0.0f, 0.0f }; // x axis
 			vec3 left = vec3{ 0.0f, 1.0f, 0.0f }; // y axis
@@ -214,7 +219,16 @@ private:
 			f32 fovCoefx; // 1 / tan(fov/2) / aspect
 			f32 fovCoefy; // 1 / tan(fov/2)
 		} camera;
-	} m_state;
+		struct {
+			struct {
+				//vec3 pos = vec3{ 0.0f, 0.0f, 2.0f }; // relative to cam pos
+				vec3 pos = vec3{ 0.4f, -1.0f, -0.8f }; // relative to cam pos
+				//vec3 pos = vec3{ 0.0f, 0.0f, 0.0f }; // relative to cam pos
+				f32 theta = tx::PI / 12.0f;
+				f32 edge = tx::PI / 8.0f;
+			} spotlight;
+		} env;
+	} m_state; // more like user end config
 
 	struct StaticBuffers_impl {
 		// clang-format off
@@ -235,6 +249,7 @@ private:
 
 	// clang-format off
 	static constexpr u32 CameraUniformBinding      = 0;
+	static constexpr u32 EnvironmentUniformBinding = 1;
 	
 	static constexpr u32 InstanceMatrixSSBOBinding = 0;
 	static constexpr u32 PositionSSBOBinding       = 1;
@@ -246,7 +261,6 @@ private:
 	static constexpr u32 NodeMatrixSSBOBinding     = 7;
 	static constexpr u32 MeshMaterialSSBOBinding   = 8;
 	// clang-format on
-
 
 private:
 	// ================ Draw Call Implementation ================
@@ -263,10 +277,7 @@ private:
 		    m_mesh.meta().model.meshIndex.back(), re::FMSubmiter{ fm }, re::FMSubmiter{ fm },
 		    [this](std::span<Command> buffer) { commandBufferCompose_impl(buffer); });
 
-		if (m_state.camera.diff) {
-			m_state.camera.diff = false;
-			updateUniform_impl();
-		}
+		updateUniform_impl();
 		dcm.draw(m_commandBuffer.id(), range.offset, range.size);
 		fm.update();
 	}
@@ -299,16 +310,31 @@ private:
 		};
 	}
 
-private:
-	// ================ Camera ================
-
 	void updateUniform_impl() {
 		m_camUniform.transformation =
 		    findPerspectiveMatrix_impl() * findViewMatrix_impl();
 		m_camUniform.pos = m_state.camera.pos;
 		m_camUniform.sync(re::FMSubmiter{ fm }, re::FMSubmiter{ fm });
+
+		m_envUniform.spotlight.pos = findCamRelPos_impl(
+		    m_state.env.spotlight.pos);
+		m_envUniform.spotlight.normal = tx::normalize(tx::lerp(
+		    m_envUniform.spotlight.normal, m_state.camera.forward, 0.01f));
+		m_envUniform.spotlight.inner =
+		    std::cos(m_state.env.spotlight.theta * 0.5f);
+		m_envUniform.spotlight.outer =
+		    std::cos((m_state.env.spotlight.theta + m_state.env.spotlight.edge) * 0.5f);
+		m_envUniform.sync(re::FMSubmiter{ fm }, re::FMSubmiter{ fm });
 	}
 
+
+private:
+	// ================ Camera ================
+
+	vec3 findCamRelPos_impl(vec3 delta) {
+		auto& s = m_state.camera;
+		return s.pos + s.forward * delta.x + s.left * delta.y + s.up * delta.z;
+	}
 	mat4 findViewMatrix_impl() {
 		auto& s = m_state.camera;
 		// clang-format off
