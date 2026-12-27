@@ -12,16 +12,20 @@
 namespace pe {
 using namespace tx::primitives;
 
-struct MeshRendererParameters {
+struct MeshRendererConstructionParameters {
 	std::string_view vertSource;
 	std::string_view fragSource;
 	MeshAsset meshAsset;
-
+};
+struct MeshRendererParameters {
 	struct Camera {
 		f32 near = 0.1f;
 		f32 far = 64.0f;
 		f32 fov = tx::HALF_PI;
 		f32 aspect = 1.0f;
+
+		vec3 pos = vec3{ 0.0f, 0.5f, 0.5f };
+		vec2 rot = vec2{ 0.0f, 0.0f };
 	} camera;
 
 	// global lighting
@@ -30,12 +34,13 @@ struct MeshRendererParameters {
 		f32 constantFactor = 16.0f;
 		f32 linearFactor = 4.0f;
 		f32 quadraticFactor = 0.1f;
-	};
+	} lighting;
 
 	struct Spotlight {
 		vec3 pos = vec3{ 0.3f, -0.8f, -0.75f }; // relative to cam pos
 		f32 theta = tx::PI / 12.0f;
 		f32 edge = tx::PI / 8.0f;
+		f32 speed = 0.2f;
 	} spotlight;
 };
 
@@ -43,17 +48,19 @@ struct MeshRendererParameters {
 class MeshRenderer {
 private:
 	using Material = MeshAsset::Material;
+	using Parameters = MeshRendererParameters;
 
 public:
-	MeshRenderer(MeshRendererParameters param)
-	    : m_shader([&param] {
+	MeshRenderer(MeshRendererConstructionParameters cparam,
+	             MeshRendererParameters param)
+	    : m_shader([&cparam] {
 		      std::optional<re::ShaderProgram> program = re::buildShader(
-		          param.vertSource, param.fragSource);
+		          cparam.vertSource, cparam.fragSource);
 		      if (!program) throw std::runtime_error("Failed to build shaders.");
 		      return std::move(*program);
 	      }()),
 	      dcm(m_shader),
-	      m_mesh(std::move(param.meshAsset)),
+	      m_mesh(std::move(cparam.meshAsset)),
 	      m_staticBuffers([this] {
 		      auto buffers = m_mesh.buffers();
 		      return StaticBuffers_impl{
@@ -75,16 +82,7 @@ public:
 
 		// ---------------- State Init ----------------
 
-		m_state.camera.fovCoefy = clipFindFovCoef_impl(param.camera.fov);
-		m_state.camera.fovCoefx = m_state.camera.fovCoefy / param.camera.aspect;
-		m_state.camera.zclipA = clipFindA_impl(param.camera.near, param.camera.far);
-		m_state.camera.zclipB = clipFindB_impl(param.camera.near, param.camera.far);
-
-		m_state.env.spotlight.pos = param.spotlight.pos;
-		m_state.env.spotlight.edge = param.spotlight.edge;
-		m_state.env.spotlight.theta = param.spotlight.theta;
-
-		updateUniform_impl();
+		update(param);
 
 		// ---------------- Buffer State Init ----------------
 
@@ -170,31 +168,7 @@ public:
 
 	// ---------------- State ----------------
 
-	void cameraSetPos(vec3 pos) { m_state.camera.pos = pos; }
-	// angle.x is horizontal rotation, range: [0, 2pi]
-	// angle.y is vertical rotation, unit: [-pi/2, pi/2]
-	void cameraSetRotation(vec2 angle) { rotate_impl(angle); }
-	void cameraSetFov(f32 fov) { m_state.camera.fovCoefy = clipFindFovCoef_impl(fov); }
-	/// @param aspect ratio of width to height (w / h)
-	void cameraSetAspect(f32 aspect) {
-		m_state.camera.fovCoefx = m_state.camera.fovCoefy / aspect;
-	}
-
-	/**
-	 * Lighting Formula:
-	 * intensity / (constantFactor + linearFactor * dist + quadraticFactor * dist * dist)
-	 */
-	void lightingSetIntensity(f32 intensity) { m_state.env.lighting.intensity = intensity; }
-	void lightingSetConstantFactor(f32 constantFactor) { m_state.env.lighting.constantFactor = constantFactor; }
-	void lightingSetLinearFactor(f32 linearFactor) { m_state.env.lighting.linearFactor = linearFactor; }
-	void lightingSetQuadraticFactor(f32 quadraticFactor) { m_state.env.lighting.quadraticFactor = quadraticFactor; }
-
-	// position of the light source, relative to cam pos
-	void spotlightSetPos(vec3 pos) { m_state.env.spotlight.pos = pos; }
-	// spotlight soft edge angle, include interior angle
-	void spotlightSetEdge(f32 edge) { m_state.env.spotlight.edge = edge; }
-	// spotlight interior angle, *how wide the beam is*
-	void spotlightSetTheta(f32 theta) { m_state.env.spotlight.theta = theta; }
+	void update(const Parameters& param) { update_impl(param); }
 
 private:
 	// ================ Render Instructions ================
@@ -233,29 +207,6 @@ private:
 	using Command = re::MDIDCM::Command;
 	re::RBO<Command> m_commandBuffer;
 	re::SSBO<mat4> m_instanceMatrixBuffer;
-
-	struct {
-		struct {
-			vec3 pos = vec3{ 0.0f, 0.5f, 0.5f };
-			vec2 rot = vec2{ 0.0f, 0.0f };
-			vec3 forward = vec3{ 1.0f, 0.0f, 0.0f }; // x axis
-			vec3 left = vec3{ 0.0f, 1.0f, 0.0f }; // y axis
-			vec3 up = vec3{ 0.0f, 0.0f, 1.0f }; // z axis
-			f32 zclipA, zclipB;
-			f32 fovCoefx; // 1 / tan(fov/2) / aspect
-			f32 fovCoefy; // 1 / tan(fov/2)
-		} camera;
-		struct {
-			MeshRendererParameters::Lighting lighting;
-			struct {
-				//vec3 pos = vec3{ 0.0f, 0.0f, 2.0f }; // relative to cam pos
-				vec3 pos = vec3{ 0.3f, -0.8f, -0.75f }; // relative to cam pos
-				//vec3 pos = vec3{ 0.0f, 0.0f, 0.0f }; // relative to cam pos
-				f32 theta = tx::PI / 12.0f;
-				f32 edge = tx::PI / 8.0f;
-			} spotlight;
-		} env;
-	} m_state; // more like user end config
 
 	struct StaticBuffers_impl {
 		// clang-format off
@@ -304,7 +255,8 @@ private:
 		    m_mesh.meta().model.meshIndex.back(), re::FMSubmiter{ fm }, re::FMSubmiter{ fm },
 		    [this](std::span<Command> buffer) { commandBufferCompose_impl(buffer); });
 
-		updateUniform_impl();
+		m_camUniform.sync(re::FMSubmiter{ fm }, re::FMSubmiter{ fm });
+		m_envUniform.sync(re::FMSubmiter{ fm }, re::FMSubmiter{ fm });
 		dcm.draw(m_commandBuffer.id(), range.offset, range.size);
 		fm.update();
 	}
@@ -337,36 +289,55 @@ private:
 		};
 	}
 
-	void updateUniform_impl() {
-		m_camUniform.transformation =
-		    findPerspectiveMatrix_impl() * findViewMatrix_impl();
-		m_camUniform.pos = m_state.camera.pos;
-		m_camUniform.sync(re::FMSubmiter{ fm }, re::FMSubmiter{ fm });
+private:
+	// ================ Update ================
+	// uniform update
 
-		m_envUniform.lighting = m_state.env.lighting;
+	struct CameraState {
+		vec3 pos = vec3{ 0.0f, 0.5f, 0.5f };
+		vec3 forward = vec3{ 1.0f, 0.0f, 0.0f }; // x axis
+		vec3 left = vec3{ 0.0f, 1.0f, 0.0f }; // y axis
+		vec3 up = vec3{ 0.0f, 0.0f, 1.0f }; // z axis
+		f32 zclipA, zclipB;
+		f32 fovCoefx; // 1 / tan(fov/2) / aspect
+		f32 fovCoefy; // 1 / tan(fov/2)
+	};
+
+	void update_impl(const Parameters& param) {
+		CameraState camera = updateCameraState_impl(param.camera);
+
+		m_camUniform.transformation =
+		    findPerspectiveMatrix_impl(camera) * findViewMatrix_impl(camera);
+		m_camUniform.pos = param.camera.pos;
+
+		m_envUniform.lighting = param.lighting;
 
 		m_envUniform.spotlight.pos = findCamRelPos_impl(
-		    m_state.env.spotlight.pos);
+		    camera, param.spotlight.pos);
 		m_envUniform.spotlight.normal = tx::normalize(tx::lerp(
-		    m_envUniform.spotlight.normal, m_state.camera.forward, 0.01f));
+		    m_envUniform.spotlight.normal, camera.forward, param.spotlight.speed));
 		m_envUniform.spotlight.inner =
-		    std::cos(m_state.env.spotlight.theta * 0.5f);
+		    std::cos(param.spotlight.theta * 0.5f);
 		m_envUniform.spotlight.outer =
-		    std::cos((m_state.env.spotlight.theta + m_state.env.spotlight.edge) * 0.5f);
-
-		m_envUniform.sync(re::FMSubmiter{ fm }, re::FMSubmiter{ fm });
+		    std::cos((param.spotlight.theta + param.spotlight.edge) * 0.5f);
 	}
 
+	static CameraState updateCameraState_impl(const Parameters::Camera& param) {
+		CameraState s{
+			.pos = param.pos,
+			.zclipA = clipFindA_impl(param.near, param.far),
+			.zclipB = clipFindB_impl(param.near, param.far),
+			.fovCoefx = clipFindFovCoef_impl(param.fov) / param.aspect,
+			.fovCoefy = clipFindFovCoef_impl(param.fov)
+		};
+		rotate_impl(s, param.rot);
+		return s;
+	}
 
-private:
-	// ================ Camera ================
-
-	vec3 findCamRelPos_impl(vec3 delta) {
-		auto& s = m_state.camera;
+	static vec3 findCamRelPos_impl(const CameraState& s, vec3 delta) {
 		return s.pos + s.forward * delta.x + s.left * delta.y + s.up * delta.z;
 	}
-	mat4 findViewMatrix_impl() {
-		auto& s = m_state.camera;
+	static mat4 findViewMatrix_impl(const CameraState& s) {
 		// clang-format off
 		return mat4::fromRows(
 			vec4{-s.left   .x, -s.left   .y, -s.left   .z,  tx::dot(s.left   , s.pos)},
@@ -375,8 +346,7 @@ private:
 		    vec4{           0,            0,            0,                          1});
 		// clang-format on
 	}
-	mat4 findPerspectiveMatrix_impl() {
-		auto& s = m_state.camera;
+	static mat4 findPerspectiveMatrix_impl(const CameraState& s) {
 		// clang-format off
 		return mat4::fromRows(
 			vec4{ s.fovCoefx, 0         , 0       , 0        },
@@ -386,17 +356,15 @@ private:
 		// clang-format on
 	}
 
-	void rotate_impl(vec2 angle) {
-		m_state.camera.rot = angle;
-
+	static void rotate_impl(CameraState& s, vec2 angle) {
 		f32 sinh = std::sin(angle.x);
 		f32 cosh = std::cos(angle.x);
 		f32 sinv = std::sin(angle.y);
 		f32 cosv = std::cos(angle.y);
 
-		m_state.camera.left = vec3{ -sinh, cosh, 0.0f };
-		m_state.camera.forward = vec3{ cosh * cosv, sinh * cosv, sinv };
-		m_state.camera.up = vec3{ cosh * -sinv, sinh * -sinv, cosv };
+		s.left = vec3{ -sinh, cosh, 0.0f };
+		s.forward = vec3{ cosh * cosv, sinh * cosv, sinv };
+		s.up = vec3{ cosh * -sinv, sinh * -sinv, cosv };
 	}
 
 	static f32 clipFindA_impl(f32 n, f32 f) {

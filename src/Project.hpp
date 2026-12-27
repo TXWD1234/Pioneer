@@ -88,12 +88,10 @@ public:
 	// ################ Lifetime ################
 
 	Game(gm::Framework& framework)
-	    : rr(MeshRendererParameters{
-	          tx::readWholeFileText("assets/shaders/vertex.vert"),
-	          tx::readWholeFileText("assets/shaders/fragment.frag"),
-	          MeshAsset("assets/models/cube.glb"),
-	          {},
-	          {} }) {
+	    : rr({ tx::readWholeFileText("assets/shaders/vertex.vert"),
+		       tx::readWholeFileText("assets/shaders/fragment.frag"),
+		       MeshAsset("assets/models/cube.glb") },
+		     {}) {
 		framework.input().mouseLock();
 		framework.input().onKey(
 		    [this](gm::InputKey key, gm::InputAction action, gm::InputMod mod) {
@@ -101,10 +99,8 @@ public:
 			    using enum gm::InputKey;
 			    switch (key) {
 			    case Left:
-				    if (tx::enumIncludeAny(mod, gm::InputMod::Alt))
-					    rr.lightingSetConstantFactor();
-				    else
-					    rr.lightingSetIntensity() break;
+
+				    break;
 			    case Right:
 
 				    break;
@@ -118,8 +114,8 @@ public:
 			    }
 		    });
 		framework.window().onResize([this](uvec2 dimension) {
-			rr.cameraSetAspect(
-			    static_cast<f32>(dimension.x) / dimension.y);
+			rrState.camera.aspect =
+			    static_cast<f32>(dimension.x) / dimension.y;
 		});
 	}
 
@@ -137,8 +133,9 @@ public:
 		// ================ Player ================
 
 		player.update(input);
-		rr.cameraSetPos(player.getPos());
-		rr.cameraSetRotation(player.getRot());
+		rrState.camera.pos = player.getPos();
+		rrState.camera.rot = player.getRot();
+		rr.update(rrState);
 	}
 
 	void render() {
@@ -153,5 +150,7 @@ public:
 private:
 	MeshRenderer rr;
 	Player player;
+
+	MeshRendererParameters rrState;
 };
 } // namespace pe
