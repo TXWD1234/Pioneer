@@ -194,6 +194,7 @@ private:
 
 	struct alignas(16) CameraUniform {
 		mat4 transformation;
+		vec3 pos;
 	};
 	re::UniformObject<CameraUniform> m_camUniform;
 
@@ -304,6 +305,7 @@ private:
 	void updateUniform_impl() {
 		m_camUniform.transformation =
 		    findPerspectiveMatrix_impl() * findViewMatrix_impl();
+		m_camUniform.pos = m_state.camera.pos;
 		m_camUniform.sync(re::FMSubmiter{ fm }, re::FMSubmiter{ fm });
 	}
 

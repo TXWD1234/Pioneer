@@ -37,6 +37,7 @@ struct Matl {
 
 layout(std140, binding = 0) uniform Cam {
 	mat4 transformation;
+	vec3 campos;
 };
 
 layout(std430, binding = 0) readonly buffer a {	mat4 in_instanceMatrix[]; };
@@ -49,7 +50,8 @@ layout(std430, binding = 6) readonly buffer g {	uint in_meshNode[]; };
 layout(std430, binding = 7) readonly buffer h {	mat4 in_nodeMatrix[]; };
 layout(std430, binding = 8) readonly buffer i {	uint in_meshMaterial[]; };
 
-out vec4 color;
+out vec3 color;
+out vec3 relPos;
 
 void main() {
 	uint meshIndex = uint(gl_DrawID);
@@ -58,7 +60,8 @@ void main() {
 	uint nodeIndex = in_meshNode[uint(gl_InstanceID) % nodeCount + nodeBegin];
 	uint instanceIndex = uint(gl_InstanceID) / nodeCount + uint(gl_BaseInstance);
 
-	gl_Position = transformation * in_instanceMatrix[instanceIndex] * in_nodeMatrix[nodeIndex] * toVec4(in_position[gl_VertexID]);
+	vec4 worldPos = in_instanceMatrix[instanceIndex] * in_nodeMatrix[nodeIndex] * toVec4(in_position[gl_VertexID]);
+	gl_Position = transformation * worldPos;
 
 	Matl material = in_material[in_meshMaterial[meshIndex]];
 
@@ -73,7 +76,7 @@ void main() {
 	vec3 normal = toVec3(in_normal[gl_VertexID]);
 	float direction = dot(normal, forward);
 
-	color = material.baseColorFactor;
-	color.xyz *= 1.0 / (1.0 + gl_Position.w * 0.5);
+	color = material.baseColorFactor.xyz;
+	relPos = worldPos.xyz - campos;
 	//color.xyz *= mix(0.25, 1.0, abs(direction));
 }

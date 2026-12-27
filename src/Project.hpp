@@ -117,7 +117,7 @@ public:
 		rr.draw(1, [](MeshRenderer::DrawRegister& draw) {
 			draw.model(0, [](MeshRenderer::ModelDrawRegister& draw) {
 				draw.instance(MeshRenderer::findInstanceTransformation(
-				    { 3.0f, 0.5f, 0.5f }, {}, { 1.0f, 1.0f, 1.0f }));
+				    { 0.0f, 0.0f, 0.0f }, {}, { 4.0f, 4.0f, 100.0f }));
 			});
 		});
 	}
