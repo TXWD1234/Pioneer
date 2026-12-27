@@ -24,6 +24,11 @@ layout(std140, binding = 0) uniform Cam {
 	vec3 campos;
 };
 layout(std140, binding = 1) uniform Env {
+	float li_intensity;
+	float li_constantFactor;
+	float li_linearFactor;
+	float li_quadraticFactor;
+
 	vec3 sl_pos;
 	float sl_inner;
 	vec3 sl_normal;
@@ -47,7 +52,7 @@ void main() {
 	    transformation[2][3]
 	);
 
-	float attenuation = 16.0 / (16.0 + 4.0 * dist + 0.1 * dist * dist) * max(dot(normal, relPos / dist), 0.0);
+	float attenuation = li_intensity / (li_constantFactor + li_linearFactor * dist + li_quadraticFactor * dist * dist) * max(dot(normal, relPos / dist), 0.0);
 
 	vec3 sl_dir = normalize(sl_relPos);
 	float sl_theta = dot(sl_dir, sl_normal);

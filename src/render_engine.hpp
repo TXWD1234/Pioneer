@@ -15,6 +15,7 @@ using namespace tx::primitives;
 struct MeshRendererParameters {
 	std::string_view vertSource;
 	std::string_view fragSource;
+	MeshAsset meshAsset;
 
 	struct Camera {
 		f32 near = 0.1f;
@@ -23,7 +24,19 @@ struct MeshRendererParameters {
 		f32 aspect = 1.0f;
 	} camera;
 
-	MeshAsset meshAsset;
+	// global lighting
+	struct Lighting {
+		f32 intensity = 16.0f;
+		f32 constantFactor = 16.0f;
+		f32 linearFactor = 4.0f;
+		f32 quadraticFactor = 0.1f;
+	};
+
+	struct Spotlight {
+		vec3 pos = vec3{ 0.3f, -0.8f, -0.75f }; // relative to cam pos
+		f32 theta = tx::PI / 12.0f;
+		f32 edge = tx::PI / 8.0f;
+	} spotlight;
 };
 
 // main 3D renderer
@@ -60,12 +73,16 @@ public:
 		m_camUniform.binding = CameraUniformBinding;
 		m_envUniform.binding = EnvironmentUniformBinding;
 
-		// ---------------- Camera State Init ----------------
+		// ---------------- State Init ----------------
 
 		m_state.camera.fovCoefy = clipFindFovCoef_impl(param.camera.fov);
 		m_state.camera.fovCoefx = m_state.camera.fovCoefy / param.camera.aspect;
 		m_state.camera.zclipA = clipFindA_impl(param.camera.near, param.camera.far);
 		m_state.camera.zclipB = clipFindB_impl(param.camera.near, param.camera.far);
+
+		m_state.env.spotlight.pos = param.spotlight.pos;
+		m_state.env.spotlight.edge = param.spotlight.edge;
+		m_state.env.spotlight.theta = param.spotlight.theta;
 
 		updateUniform_impl();
 
@@ -151,26 +168,33 @@ public:
 		       tx::matrix::scale(scale);
 	}
 
-	// ---------------- Camera ----------------
+	// ---------------- State ----------------
 
-	void cameraSetPos(vec3 pos) {
-		m_state.camera.pos = pos;
-	}
-
+	void cameraSetPos(vec3 pos) { m_state.camera.pos = pos; }
 	// angle.x is horizontal rotation, range: [0, 2pi]
 	// angle.y is vertical rotation, unit: [-pi/2, pi/2]
-	void cameraSetRotation(vec2 angle) {
-		rotate_impl(angle);
-	}
-
-	void cameraSetFov(f32 fov) {
-		m_state.camera.fovCoefy = clipFindFovCoef_impl(fov);
-	}
-
+	void cameraSetRotation(vec2 angle) { rotate_impl(angle); }
+	void cameraSetFov(f32 fov) { m_state.camera.fovCoefy = clipFindFovCoef_impl(fov); }
 	/// @param aspect ratio of width to height (w / h)
 	void cameraSetAspect(f32 aspect) {
 		m_state.camera.fovCoefx = m_state.camera.fovCoefy / aspect;
 	}
+
+	/**
+	 * Lighting Formula:
+	 * intensity / (constantFactor + linearFactor * dist + quadraticFactor * dist * dist)
+	 */
+	void lightingSetIntensity(f32 intensity) { m_state.env.lighting.intensity = intensity; }
+	void lightingSetConstantFactor(f32 constantFactor) { m_state.env.lighting.constantFactor = constantFactor; }
+	void lightingSetLinearFactor(f32 linearFactor) { m_state.env.lighting.linearFactor = linearFactor; }
+	void lightingSetQuadraticFactor(f32 quadraticFactor) { m_state.env.lighting.quadraticFactor = quadraticFactor; }
+
+	// position of the light source, relative to cam pos
+	void spotlightSetPos(vec3 pos) { m_state.env.spotlight.pos = pos; }
+	// spotlight soft edge angle, include interior angle
+	void spotlightSetEdge(f32 edge) { m_state.env.spotlight.edge = edge; }
+	// spotlight interior angle, *how wide the beam is*
+	void spotlightSetTheta(f32 theta) { m_state.env.spotlight.theta = theta; }
 
 private:
 	// ================ Render Instructions ================
@@ -191,11 +215,12 @@ private:
 
 	struct alignas(16) CameraUniform {
 		mat4 transformation;
-		alignas(16) vec3 pos;
+		vec3 pos;
 	};
 	re::UniformObject<CameraUniform> m_camUniform;
 	struct alignas(16) EnvUniform {
-		struct alignas(16) {
+		MeshRendererParameters::Lighting lighting;
+		struct {
 			vec3 pos;
 			f32 inner;
 			vec3 normal;
@@ -212,6 +237,7 @@ private:
 	struct {
 		struct {
 			vec3 pos = vec3{ 0.0f, 0.5f, 0.5f };
+			vec2 rot = vec2{ 0.0f, 0.0f };
 			vec3 forward = vec3{ 1.0f, 0.0f, 0.0f }; // x axis
 			vec3 left = vec3{ 0.0f, 1.0f, 0.0f }; // y axis
 			vec3 up = vec3{ 0.0f, 0.0f, 1.0f }; // z axis
@@ -220,9 +246,10 @@ private:
 			f32 fovCoefy; // 1 / tan(fov/2)
 		} camera;
 		struct {
+			MeshRendererParameters::Lighting lighting;
 			struct {
 				//vec3 pos = vec3{ 0.0f, 0.0f, 2.0f }; // relative to cam pos
-				vec3 pos = vec3{ 0.4f, -1.0f, -0.8f }; // relative to cam pos
+				vec3 pos = vec3{ 0.3f, -0.8f, -0.75f }; // relative to cam pos
 				//vec3 pos = vec3{ 0.0f, 0.0f, 0.0f }; // relative to cam pos
 				f32 theta = tx::PI / 12.0f;
 				f32 edge = tx::PI / 8.0f;
@@ -316,6 +343,8 @@ private:
 		m_camUniform.pos = m_state.camera.pos;
 		m_camUniform.sync(re::FMSubmiter{ fm }, re::FMSubmiter{ fm });
 
+		m_envUniform.lighting = m_state.env.lighting;
+
 		m_envUniform.spotlight.pos = findCamRelPos_impl(
 		    m_state.env.spotlight.pos);
 		m_envUniform.spotlight.normal = tx::normalize(tx::lerp(
@@ -324,6 +353,7 @@ private:
 		    std::cos(m_state.env.spotlight.theta * 0.5f);
 		m_envUniform.spotlight.outer =
 		    std::cos((m_state.env.spotlight.theta + m_state.env.spotlight.edge) * 0.5f);
+
 		m_envUniform.sync(re::FMSubmiter{ fm }, re::FMSubmiter{ fm });
 	}
 
@@ -357,6 +387,8 @@ private:
 	}
 
 	void rotate_impl(vec2 angle) {
+		m_state.camera.rot = angle;
+
 		f32 sinh = std::sin(angle.x);
 		f32 cosh = std::cos(angle.x);
 		f32 sinv = std::sin(angle.y);

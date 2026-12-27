@@ -14,7 +14,7 @@ public:
 	          .Window{},
 	          .MainLoop{},
 	          .Render{ .EnableVSync = false } }),
-	      gm() {
+	      gm(framework) {
 		if (!init()) throw std::runtime_error(
 			"Failed to initialize Application.");
 	}
@@ -27,10 +27,6 @@ public:
 
 private:
 	bool init() {
-		framework.input().mouseLock();
-		framework.window().onResize(
-		    [this](uvec2 dimension) { gm.resize(dimension); });
-
 		return true;
 	}
 

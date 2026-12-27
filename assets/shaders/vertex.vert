@@ -40,6 +40,11 @@ layout(std140, binding = 0) uniform Cam {
 	vec3 campos;
 };
 layout(std140, binding = 1) uniform Env {
+	float li_intensity;
+	float li_constantFactor;
+	float li_linearFactor;
+	float li_quadraticFactor;
+
 	vec3 sl_pos;
 	float sl_inner;
 	vec3 sl_normal;

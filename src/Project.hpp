@@ -87,12 +87,40 @@ class Game {
 public:
 	// ################ Lifetime ################
 
-	Game()
+	Game(gm::Framework& framework)
 	    : rr(MeshRendererParameters{
 	          tx::readWholeFileText("assets/shaders/vertex.vert"),
 	          tx::readWholeFileText("assets/shaders/fragment.frag"),
+	          MeshAsset("assets/models/cube.glb"),
 	          {},
-	          MeshAsset("assets/models/cube.glb") }) {
+	          {} }) {
+		framework.input().mouseLock();
+		framework.input().onKey(
+		    [this](gm::InputKey key, gm::InputAction action, gm::InputMod mod) {
+			    if (action == gm::InputAction::Release) return;
+			    using enum gm::InputKey;
+			    switch (key) {
+			    case Left:
+				    if (tx::enumIncludeAny(mod, gm::InputMod::Alt))
+					    rr.lightingSetConstantFactor();
+				    else
+					    rr.lightingSetIntensity() break;
+			    case Right:
+
+				    break;
+			    case Up:
+
+				    break;
+			    case Down:
+
+				    break;
+			    default: break;
+			    }
+		    });
+		framework.window().onResize([this](uvec2 dimension) {
+			rr.cameraSetAspect(
+			    static_cast<f32>(dimension.x) / dimension.y);
+		});
 	}
 
 	Game(const Game& other) = delete;
@@ -120,12 +148,6 @@ public:
 				    { 0.0f, 0.0f, 0.0f }, {}, { 4.0f, 4.0f, 100.0f }));
 			});
 		});
-	}
-
-	// ================ Control ================
-
-	void resize(uvec2 dimension) {
-		rr.cameraSetAspect(static_cast<f32>(dimension.x) / dimension.y);
 	}
 
 private:
