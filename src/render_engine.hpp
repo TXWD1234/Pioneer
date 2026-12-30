@@ -385,4 +385,84 @@ private:
 		return 1.0f / std::tan(fov * 0.5f);
 	}
 };
+
+struct GSRendererConstructionParameters {
+	std::string_view vertSource;
+	std::string_view fragSource;
+};
+#include "tx/zgrid.hpp"
+
+// temporary grid system renderer
+class GSRenderer {
+public:
+	GSRenderer(GSRendererConstructionParameters cparam)
+	    : m_shader([&cparam] {
+		      std::optional<re::ShaderProgram> program = re::buildShader(
+		          cparam.vertSource, cparam.fragSource);
+		      if (!program) throw std::runtime_error("Failed to build shaders.");
+		      return std::move(*program);
+	      }()),
+	      dcm(m_shader) {}
+
+public:
+	// ================ Public Interface ================
+
+	void draw(std::span<u8> gs) {
+		draw_impl(gs);
+	}
+
+private:
+	// ================ Render Instructions ================
+
+	struct ModelInstruction {
+		u32 modelIndex;
+		u32 instanceCount;
+	};
+	std::vector<ModelInstruction> m_modelInstruction;
+
+private:
+	// ================ Render Context ================
+
+	re::ShaderProgram m_shader;
+
+	re::SDCM dcm;
+	re::FM fm;
+
+	struct Vertex {
+		vec2 pos;
+		u32 boolean;
+	};
+
+	re::SSBO<Vertex> vertexBuffer;
+
+private:
+	// ================ Draw Call Implementation ================
+
+	void draw_impl(std::span<u8> gs) {
+		vertexBuffer.sync(
+		    gs.size() * 6, 0,
+		    re::FMSubmiter{ fm }, re::FMSubmiter{ fm },
+		    [gs, this](std::span<Vertex> buffer) {
+			    u32 sidelen = std::sqrt(gs.size());
+			    f32 cellSidelen = 2.0f / sidelen;
+
+			    u32 head = 0;
+			    for (u32 i = 0; i < gs.size(); i++) {
+				    drawGrid_impl(buffer, head, tx::ZGridToPos(i), cellSidelen, gs[i]);
+			    }
+		    });
+
+		dcm.draw();
+		fm.update();
+	}
+
+	void drawGrid_impl(std::span<Vertex> buffer, u32& head, uvec2 pos, f32 cellSidelen, bool boolean) {
+		buffer[head++] = { vec2(pos.x, pos.y) * cellSidelen - vec2(1.0f, 1.0f), boolean };
+		buffer[head++] = { vec2(pos.x + 1, pos.y) * cellSidelen - vec2(1.0f, 1.0f), boolean };
+		buffer[head++] = { vec2(pos.x, pos.y + 1) * cellSidelen - vec2(1.0f, 1.0f), boolean };
+		buffer[head++] = { vec2(pos.x + 1, pos.y) * cellSidelen - vec2(1.0f, 1.0f), boolean };
+		buffer[head++] = { vec2(pos.x, pos.y + 1) * cellSidelen - vec2(1.0f, 1.0f), boolean };
+		buffer[head++] = { vec2(pos.x + 1, pos.y + 1) * cellSidelen - vec2(1.0f, 1.0f), boolean };
+	}
+};
 } // namespace pe

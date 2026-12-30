@@ -29,6 +29,8 @@ struct WorldGraph {
 
 	std::vector<Node> m_node; // node data buffer
 	std::vector<u32> m_graph;
+
+	std::vector<u8> whatever;
 };
 
 struct WorldGeneratorParameters {
@@ -38,8 +40,14 @@ struct WorldGeneratorParameters {
 	struct Probabilities {
 		f32 room = 0.5f;
 		f32 branch = 0.5f;
-		u32 lengthMin = 2;
+		f32 secondBranch = 0.5f;
+		u32 lengthMin = 6;
 		u32 lengthMax = 8;
+		f32 scaleFactor1 = 10; // describe the change of probabilities over time
+		f32 scaleFactor2 = 5; // describe the change of probabilities over time
+		/**
+		 * a_actual = scaleFactor1 * a_set / (iterationCount + scaleFactor2)
+		 */
 	} Probability;
 };
 
@@ -63,6 +71,8 @@ private:
 	}
 
 	WorldGraph generate_impl() {
+		simulate_impl();
+		return WorldGraph{ .whatever = std::move(m_state.gs) };
 	}
 
 private:
@@ -85,10 +95,14 @@ private:
 		std::array<std::vector<Node>, 2> endNode;
 		u32 endNodeIndex = 0;
 
-		// context
-		std::mt19937 rng;
+		// state
+		u32 iterationCount = 0;
+
+		// dist
+		std::mt19937 rng{ std::random_device{}() };
 		std::bernoulli_distribution dist_room; // decide whether a node is a room
 		std::bernoulli_distribution dist_branch; // decide whether a node will branch
+		std::bernoulli_distribution dist_secondBranch; // decide whether a node will branch
 		std::uniform_int_distribution<u32> dist_length; // decide path length
 		tx::uniform_int_distribution_blacklist<u32> dist_dir{ 0, 7 }; // decide branch direction
 	} m_state;
@@ -117,14 +131,15 @@ private:
 		       countCellImmediateNeighbor_impl(pos);
 	}
 
+	template <class T>
+	T scaleProb_impl(T set) {
+		return m_source.prob.scaleFactor1 * static_cast<f32>(set) /
+		       (m_state.iterationCount + m_source.prob.scaleFactor2);
+	}
+
 private:
 	void init_impl() {
 		alloc_impl();
-
-		tx::randDistAlter(m_state.dist_room, m_source.prob.room);
-		tx::randDistAlter(m_state.dist_branch, m_source.prob.branch);
-		tx::randDistAlter(m_state.dist_length, m_source.prob.lengthMin,
-		                  m_source.prob.lengthMax);
 	}
 	void alloc_impl() {
 		m_state.gs.resize(tx::sq(m_source.sidelen));
@@ -139,54 +154,136 @@ private:
 	 */
 
 	void simulate_impl() {
+		// dist init
+		simulateUpdateDist_impl();
+
+		// gs init
+		u32 initialPos = tx::ZGridToIndex(uvec2{
+		    m_source.sidelen / 2u, m_source.sidelen / 8u });
+		m_state.gs[initialPos] = 0xFFu;
+		simulateBranch_impl(Node{ initialPos, tx::GridDirection::Top });
+		stateEndNodeSwap_impl();
+
+		// simulation
+		while (!stateEndNode_impl().empty())
+			simulateIteration_impl();
+		drawGS_impl();
 	}
-	void simulateInit_impl() {
-		// place initial endNode
-		u32 initialPos = m_source.sidelen / 8u;
+	void simulateUpdateDist_impl() {
+		tx::randDistAlter(m_state.dist_branch, scaleProb_impl(m_source.prob.branch));
+		tx::randDistAlter(m_state.dist_secondBranch, scaleProb_impl(m_source.prob.secondBranch));
+		tx::randDistAlter(m_state.dist_length, scaleProb_impl(m_source.prob.lengthMin),
+		                  scaleProb_impl(m_source.prob.lengthMax));
+	}
+
+	void simulateIteration_impl() {
+		for (Node i : stateEndNode_impl()) {
+			//drawGS_impl();
+			simulateEndNode_impl(i);
+		}
+		stateEndNode_impl().clear();
+		stateEndNodeSwap_impl();
+		m_state.iterationCount++;
+		simulateUpdateDist_impl();
+	}
+
+	// debug
+	void drawGS_impl() {
+		u32 yComponent = 0;
+
+		for (u32 i = 0; i < m_source.sidelen; i++) {
+			u32 xComponent = 0;
+			for (u32 j = 0; j < m_source.sidelen; j++) {
+				std::cout << (m_state.gs[xComponent | yComponent] ? 'X' : '.') << ' ';
+				xComponent = tx::ZGridIndexComponentAddX(xComponent, 1);
+			}
+			std::cout << '\n';
+			yComponent = tx::ZGridIndexComponentAddY(yComponent, 1);
+		}
+		printParameters();
+		std::cin.get();
+	}
+	// debug
+	void printParameters() {
+		std::cout
+		    << scaleProb_impl(m_source.prob.branch) << ' '
+		    << scaleProb_impl(m_source.prob.secondBranch) << ' '
+		    << scaleProb_impl(m_source.prob.lengthMin) << ' '
+		    << scaleProb_impl(m_source.prob.lengthMax) << '\n';
 	}
 
 	void simulateEndNode_impl(Node node) {
-		auto& dist = m_state.dist_dir;
-		dist.ban(node.direction.index(),
-		         node.direction.rotated(1).index(),
-		         node.direction.rotated(-1).index());
+		/**
+		 * excluding:
+		 * node.direction             // self
+		 * node.direction.rotated(4)  // opposite
+		 * node.direction.rotated(1)  // adjacent
+		 * node.direction.rotated(-1) // adjacent
+		 */
+		std::array<tx::GridDirection, 4> candidates{
+			node.direction.rotated(1),
+			node.direction.rotated(2),
+			node.direction.rotated(-1),
+			node.direction.rotated(-2)
+		};
+		tx::RandDistConsume dist(std::span(
+		    candidates.begin(), candidates.end()));
 
-		u32 branch = 1 + m_state.dist_branch(m_state.rng);
-		while (branch-- && dist.availableCount() > 0) simulateBranch_impl(
-			Node{ node.pos, tx::GridDirection::fromIndex(
-			                    dist.consume(m_state.rng)) });
-		dist.unbanAll();
+		u32 branch = 1 + m_state.dist_branch(m_state.rng) +
+		             m_state.dist_secondBranch(m_state.rng);
+		while (branch-- && dist.availableCount() > 0)
+			simulateBranch_impl(Node{ node.pos, dist(m_state.rng) });
 	}
 
 	/// @param node start node
 	void simulateBranch_impl(Node node) {
+		m_state.gs[node.pos] = 0;
 		// march the path
 		u32 length = m_state.dist_length(m_state.rng);
 		u32 pos = node.pos;
 		bool newNode = true;
 		for (u32 i = 0; i < length; i++) {
+			pos = node.direction.ZGridOffset(pos);
+
+			// bound check & overlap check
+			// check the next step
+			// < 0 will wrap around to 0xFFFF
+			u32 nextPos = node.direction.ZGridOffset(pos);
+			uvec2 nextVec = tx::ZGridToPos(nextPos);
+			if (nextVec.x >= m_source.sidelen || nextVec.y >= m_source.sidelen ||
+			    m_state.gs[nextPos]) {
+				// out of bound, stop
+				newNode = false;
+				length = i + 1;
+				break;
+			}
+
+			// neighbor check
 			u32 immediateNeighbor =
-			    countCellImmediateNeighbor_impl(
-			        pos = node.direction.ZGridOffset(pos));
+			    countCellImmediateNeighbor_impl(pos);
 			// hit something, check
 			if (immediateNeighbor != 0) {
-				if (immediateNeighbor >= 3) [[unlikely]]
-					return; // impossible case; discard the whole branch
+				if (immediateNeighbor >= 3) [[unlikely]] {
+					// impossible case; discard the whole branch
+					m_state.gs[node.pos] = 0xFF;
+					return;
+				}
 				// immediateNeighbor == 1
 				// collision, merge with the other branch
 				// immediateNeighbor == 2
 				// dead end, keep current position but retry
-				newNode = immediateNeighbor == 1;
+				newNode = immediateNeighbor != 1;
 				length = i + 1;
 				break;
 			}
 		}
+
 		// write the branch onto the grid system
+		m_state.gs[node.pos] = 0xFF;
 		for (u32 i = 0; i < length; i++)
 			m_state.gs[node.pos = node.direction.ZGridOffset(node.pos)] = 0xFFu;
-
-		if (newNode) {
-		}
+		// start new node
+		if (newNode) stateEndNodeOther_impl().push_back(node);
 	}
 
 private:
