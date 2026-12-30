@@ -325,7 +325,7 @@ private:
 		    std::cos(param.spotlight.theta * 0.5f);
 		m_envUniform.spotlight.outer =
 		    std::cos((param.spotlight.theta + param.spotlight.edge) * 0.5f);
-		m_envUniform.spotlight.tint = param.spotlight.tint.normalized();
+		m_envUniform.spotlight.tint = param.spotlight.tint;
 		m_envUniform.spotlight.intensity = param.spotlight.intensity;
 	}
 

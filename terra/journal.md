@@ -33,3 +33,4 @@ Building on `fastgltf` library, `MeshAsset` loads basic glTF files (.glb) and pr
 The shader implementation is also worth mentioning. The vertex shader uses the uploaded buffers and produce teh final `gl_Position` vector, as well as the context for the fragment shader. The fragment shader uses the context provided by the vertex shader and calculate the lighting attenuation of each pixel fragment.
 Finally, in `Game` class, an interactive interface was implemented to test and experiment with the global lighting in real time.
 *You know, there is just some unknown joy when you tweak parameters around and see them take effects on the screen.*
+
